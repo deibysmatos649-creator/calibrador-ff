@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>CALIBRADOR FF</title>
+<style>
+:root{color-scheme:dark;--red:#ff3038;--bg:#090909;--panel:#171717;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#170708,#090909 42%);color:#fff;font:15px system-ui,Arial,sans-serif}
+header{padding:22px 18px 12px;text-align:center}h1{margin:0;color:var(--red);letter-spacing:2px;font-size:25px}header p{color:var(--muted);margin:6px 0}
+main{max-width:720px;margin:auto;padding:10px 14px 40px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:8px 0 14px}
+button,select{font:inherit;color:white;background:#252525;border:1px solid #444;border-radius:11px;padding:12px;cursor:pointer}
+button.primary{background:#b9141d;border-color:#e32b34;font-weight:700}.tabs button.active{background:#b9141d;border-color:#ff555c}
+.panel{display:none;background:var(--panel);border:1px solid #333;border-radius:16px;padding:16px;margin:12px 0}.panel.active{display:block}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
+.muted,.hint{color:var(--muted);font-size:13px;line-height:1.45}.reading{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.metric{background:#101010;border:1px solid #333;border-radius:12px;padding:12px}.metric strong{display:block;font-size:21px;color:#ff646a;margin-top:5px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0 5px}
+input[type=range]{width:100%;accent-color:var(--red)}select{width:100%;margin:5px 0 12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:130px}
+.status{padding:11px;border-radius:10px;background:#101010;border:1px solid #393939;margin-top:12px;min-height:42px}
+.value{color:#ff7378;font-weight:700;font-variant-numeric:tabular-nums}
+.profile{border-top:1px solid #333;padding-top:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>CALIBRADOR FF</h1><p>Herramienta de sensores y perfiles manuales</p></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="home">Inicio</button>
+<button data-tab="sens">Sensibilidad</button>
+<button data-tab="sensor">Sensores</button>
+<button data-tab="tools">Calibrar / prueba</button>
+</div>
+
+<section id="home" class="panel active">
+<h2>Bienvenido a CALIBRADOR FF</h2>
+<p class="muted">Desde aquí puedes abrir tus perfiles de sensibilidad, revisar los sensores y realizar pruebas de calibración.</p>
+<div class="metric" style="margin:14px 0">
+<strong style="font-size:19px">Tu herramienta de configuración</strong>
+<p class="muted">Sensibilidad manual · Sensores del teléfono · Calibración y estabilidad</p>
+</div>
+<div class="actions"><button class="primary" id="begin">COMENZAR</button></div>
+</section>
+
+<section id="sens" class="panel">
+<h2>Perfiles de sensibilidad</h2>
+<label class="muted" for="profile">Modo de juego</label>
+<select id="profile"><option value="BR">BR</option><option value="Duelo">Duelo</option><option value="Lobo Solitario">Lobo Solitario</option></select>
+<div id="sliders"></div>
+<div class="actions"><button class="primary" id="save">Guardar perfil</button><button id="reset">Restablecer</button></div>
+<div id="saveStatus" class="status">Los cambios se guardan en este navegador.</div>
+<p class="hint">Estos valores son perfiles manuales: la página no modifica Free Fire ni controla la mira.</p>
+</section>
+
+<section id="sensor" class="panel">
+<h2>Lectura de sensores</h2>
+<p class="muted">Pulsa iniciar y mueve suavemente el teléfono para comprobar si el navegador entrega datos.</p>
+<div class="actions"><button class="primary" id="start">Iniciar sensores</button><button id="stop">Detener</button></div>
+<div class="reading" style="margin-top:12px">
+<div class="metric">Acelerómetro X<strong id="ax">—</strong></div><div class="metric">Acelerómetro Y<strong id="ay">—</strong></div>
+<div class="metric">Acelerómetro Z<strong id="az">—</strong></div><div class="metric">Giroscopio X<strong id="gx">—</strong></div>
+<div class="metric">Giroscopio Y<strong id="gy">—</strong></div><div class="metric">Giroscopio Z<strong id="gz">—</strong></div>
+</div>
+<div id="sensorStatus" class="status">Sensores detenidos.</div>
+</section>
+
+<section id="tools" class="panel">
+<h2>Calibración</h2>
+<p class="muted">Deja el teléfono quieto sobre una superficie estable y pulsa el botón. La calibración mide una línea base; no cambia la sensibilidad del juego.</p>
+<div class="actions"><button class="primary" id="calibrate">Calibrar (5 segundos)</button></div>
+<div id="calStatus" class="status">Aún no se ha realizado una calibración.</div>
+<h2 style="margin-top:22px">Prueba de estabilidad</h2>
+<p class="muted">Mantén el teléfono quieto durante 6 segundos. Se calcula la variación de las lecturas recibidas.</p>
+<div class="actions"><button class="primary" id="test">Iniciar prueba (6 segundos)</button></div>
+<div id="testStatus" class="status">Prueba no iniciada.</div>
+</section>
+</main>
+<script>
+(function(){
+const names=['General','Punto rojo','Mira x2','Mira x4','Franco tirador','Cámara libre'];
+const defaults={BR:[100,95,80,80,45,70],Duelo:[100,95,80,80,45,70],'Lobo Solitario':[100,95,80,80,45,70]};
+const key='calibrador_ff_v2_profiles';
+let profiles=loadProfiles(), current='BR', running=false, samples=[], baseline=null;
+function loadProfiles(){
+ let stored={}; try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}
+ const out={}; Object.keys(defaults).forEach(p=>{out[p]=defaults[p].map((v,i)=>{const n=stored[p]&&Number(stored[p][i]);return Number.isFinite(n)&&n>=0&&n<=100?n:v;});}); return out;
+}
+function persist(){try{localStorage.setItem(key,JSON.stringify(profiles));}catch(e){document.getElementById('saveStatus').textContent='No se pudo guardar en este navegador.';}}
+function render(){
+ const root=document.getElementById('sliders');root.innerHTML='';
+ names.forEach((name,i)=>{
+  const wrap=document.createElement('div');wrap.className='profile';
+  const row=document.createElement('div');row.className='row';
+  const label=document.createElement('label');label.textContent=name;label.htmlFor='s'+i;
+  const val=document.createElement('span');val.className='value';val.id='v'+i;val.textContent=profiles[current][i];
+  row.append(label,val);
+  const input=document.createElement('input');input.type='range';input.min='0';input.max='100';input.step='1';input.id='s'+i;input.value=profiles[current][i];
+  input.addEventListener('input',()=>{profiles[current][i]=Number(input.value);val.textContent=input.value;});
+  wrap.append(row,input);root.append(wrap);
+ });
+}
+document.getElementById('profile').addEventListener('change',e=>{current=e.target.value;render();});
+document.getElementById('save').addEventListener('click',()=>{persist();document.getElementById('saveStatus').textContent='Perfil '+current+' guardado.';});
+document.getElementById('reset').addEventListener('click',()=>{profiles[current]=defaults[current].slice();render();persist();document.getElementById('saveStatus').textContent='Valores iniciales restaurados para '+current+'.';});
+document.getElementById('begin').addEventListener('click',()=>{
+ document.querySelector('[data-tab="sens"]').click();
+});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
+ document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
+}));
+function fmt(v){return Number.isFinite(v)?v.toFixed(2):'—';}
+function setText(id,v){document.getElementById(id).textContent=v;}
+function onMotion(e){
+ const a=e.accelerationIncludingGravity||e.acceleration||{},g=e.rotationRate||{};
+ const vals={ax:a.x,ay:a.y,az:a.z,gx:g.alpha,gy:g.beta,gz:g.gamma};
+ Object.keys(vals).forEach(k=>setText(k,fmt(vals[k])));
+ const row=[a.x||0,a.y||0,a.z||0,g.alpha||0,g.beta||0,g.gamma||0];
+ if(running)samples.push(row);
+}
+function startSensors(){
+ if(!('DeviceMotionEvent' in window)){setText('sensorStatus','Este navegador no ofrece acceso a los sensores.');return;}
+ if(running)return;
+ window.addEventListener('devicemotion',onMotion);
+ running=true;setText('sensorStatus','Escuchando sensores. Si los números no cambian, revisa los permisos del navegador.');
+}
+document.getElementById('start').addEventListener('click',async()=>{
+ try{
+  if(typeof DeviceMotionEvent.requestPermission==='function'){
+   const permission=await DeviceMotionEvent.requestPermission();
+   if(permission!=='granted'){setText('sensorStatus','Permiso de sensores denegado.');return;}
+  }
+  startSensors();
+ }catch(err){setText('sensorStatus','No se pudieron iniciar los sensores: '+err.message);}
+});
+document.getElementById('stop').addEventListener('click',()=>{window.removeEventListener('devicemotion',onMotion);running=false;setText('sensorStatus','Sensores detenidos.');});
+function collect(ms,done,statusId){
+ if(!running){setText(statusId,'Primero pulsa “Iniciar sensores” en la sección Sensores.');return;}
+ samples=[];setText(statusId,'Midiendo… mantén el teléfono quieto.');
+ setTimeout(()=>{const data=samples.slice();if(data.length<5){setText(statusId,'No llegaron suficientes lecturas. Mantén los sensores activos y vuelve a intentarlo.');return;}done(data);},ms);
+}
+document.getElementById('calibrate').addEventListener('click',()=>collect(5000,data=>{
+ const means=Array.from({length:6},(_,j)=>data.reduce((s,r)=>s+r[j],0)/data.length);
+ baseline=means;setText('calStatus','Línea base guardada. '+data.length+' muestras recibidas. Mantén el teléfono estable para obtener una referencia consistente.');
+},'calStatus'));
+document.getElementById('test').addEventListener('click',()=>collect(6000,data=>{
+ const means=Array.from({length:6},(_,j)=>data.reduce((s,r)=>s+r[j],0)/data.length);
+ const variances=Array.from({length:6},(_,j)=>data.reduce((s,r)=>s+Math.pow(r[j]-means[j],2),0)/data.length);
+ const score=Math.max(0,Math.min(100,Math.round(100-variances.reduce((s,v)=>s+Math.sqrt(v),0)*4)));
+ setText('testStatus','Prueba terminada: '+data.length+' muestras. Variación medida: '+variances.reduce((s,v)=>s+Math.sqrt(v),0).toFixed(2)+'. Resultado orientativo: '+score+'/100. No representa puntería ni rendimiento dentro del juego.');
+},'testStatus'));
+render();
+})();
+</script>
+</body></html>
